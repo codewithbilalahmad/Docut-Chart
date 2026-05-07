@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -74,9 +75,9 @@ fun DonutChart(
     }
     Box(modifier = modifier.pointerInput(isRotationEnabled, isInfiniteRotationEnabled){
         if(!isRotationEnabled || isInfiniteRotationEnabled) return@pointerInput
-        detectDragGestures{change,dragAmount ->
+        detectHorizontalDragGestures{change,dragAmount ->
             change.consume()
-            rotationAngle += dragAmount.x * 0.5f
+            rotationAngle += dragAmount * 0.5f
         }
     }, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
