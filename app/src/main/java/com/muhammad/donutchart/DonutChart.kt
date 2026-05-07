@@ -12,7 +12,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -39,46 +41,53 @@ import kotlin.math.sin
 fun DonutChart(
     modifier: Modifier = Modifier,
     chartData: List<ChartData>,
-    isRotationEnabled : Boolean = DonutChartDefaults.IsRotationEnabled,
-    isInfiniteRotationEnabled : Boolean = DonutChartDefaults.IsInfiniteRotationEnabled,
-    style : DonutChartStyle = DonutChartDefaults.style,
-    infiniteRotationDuration : Int = DonutChartDefaults.InfiniteRotationDuration,
-    startAngle : Float = DonutChartDefaults.StartAngle,
-    strokeWidth : Dp = DonutChartDefaults.StrokeWidth,
-    labelBoxShape : Dp = DonutChartDefaults.labelBoxShape,
+    isRotationEnabled: Boolean = DonutChartDefaults.IsRotationEnabled,
+    isInfiniteRotationEnabled: Boolean = DonutChartDefaults.IsInfiniteRotationEnabled,
+    style: DonutChartStyle = DonutChartDefaults.style,
+    infiniteRotationDuration: Int = DonutChartDefaults.InfiniteRotationDuration,
+    startAngle: Float = DonutChartDefaults.StartAngle,
+    strokeWidth: Dp = DonutChartDefaults.StrokeWidth,
+    labelBoxShape: Dp = DonutChartDefaults.labelBoxShape,
     strokeCap: StrokeCap = DonutChartDefaults.Cap,
-    labelPaddingX : Dp = DonutChartDefaults.LabelPaddingX,
-    labelPaddingY : Dp = DonutChartDefaults.LabelPaddingY,
-    labelFontSize : Dp = DonutChartDefaults.LabelFontSize,
-    colors : DonutChartColors = DonutChartDefaults.colors(),
-    labelFontId : Int?=null,
-    content : @Composable () -> Unit = {}
+    labelPaddingX: Dp = DonutChartDefaults.LabelPaddingX,
+    labelPaddingY: Dp = DonutChartDefaults.LabelPaddingY,
+    labelFontSize: Dp = DonutChartDefaults.LabelFontSize,
+    colors: DonutChartColors = DonutChartDefaults.colors(),
+    labelFontId: Int? = null,
+    content: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val infiniteTransition = rememberInfiniteTransition()
-    val typeface = if(labelFontId != null)  ResourcesCompat.getFont(context, labelFontId) else null
+    val typeface = if (labelFontId != null) ResourcesCompat.getFont(context, labelFontId) else null
     val total = chartData.sumOf { it.percentage.toDouble() }.toFloat()
+    var progress by remember { mutableFloatStateOf(0f) }
     var rotationAngle by remember {
         mutableFloatStateOf(0f)
+    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress, animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(), label = "progress"
+    )
+    LaunchedEffect(Unit) {
+        progress = 1f
     }
     val infiniteRotationAngle by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f, animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = infiniteRotationDuration, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
-        ),label  = "infiniteRotationAngle"
+        ), label = "infiniteRotationAngle"
     )
     val animatedRotation by animateFloatAsState(
         targetValue = rotationAngle,
         label = "animatedRotation"
     )
-    val rotation = when{
+    val rotation = when {
         isInfiniteRotationEnabled -> infiniteRotationAngle
         else -> animatedRotation
     }
-    Box(modifier = modifier.pointerInput(isRotationEnabled, isInfiniteRotationEnabled){
-        if(!isRotationEnabled || isInfiniteRotationEnabled) return@pointerInput
-        detectHorizontalDragGestures{change,dragAmount ->
+    Box(modifier = modifier.pointerInput(isRotationEnabled, isInfiniteRotationEnabled) {
+        if (!isRotationEnabled || isInfiniteRotationEnabled) return@pointerInput
+        detectHorizontalDragGestures { change, dragAmount ->
             change.consume()
             rotationAngle += dragAmount * 0.5f
         }
@@ -98,16 +107,17 @@ fun DonutChart(
             )
             var currentStartAngle = startAngle + rotation
             chartData.forEach { data ->
-                val sweepAngle = (data.percentage / total) * 360f
+                val sweepAngle = (data.percentage / total) * (360f * if(isInfiniteRotationEnabled) 1f else animatedProgress)
                 drawArc(
                     color = data.color,
                     startAngle = currentStartAngle,
                     sweepAngle = sweepAngle,
                     useCenter = style == DonutChartStyle.FILL,
-                    style = when(style){
+                    style = when (style) {
                         DonutChartStyle.STROKE -> {
                             Stroke(width = strokeWidthPx, cap = strokeCap)
                         }
+
                         DonutChartStyle.FILL -> Fill
                     },
                     topLeft = arcRect.topLeft,
